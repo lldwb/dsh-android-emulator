@@ -149,15 +149,15 @@ android_status → translation.kind === "ndk-translation" 且 translation.arm64 
 
 ## 按需加载
 
-15 个 `android_*` 工具默认**不进**模型工具表（每请求省下整包 schema），用「skill 门控」控制：工具默认隐藏，模型加载本插件自带的 `android-emulator` 技能后从**下一个模型步**出现。
+15 个 `android_*` 工具默认**不进**模型工具表（每请求省下整包 schema）：工具放在一层「按 Agent 可见」的工具视图里（`ctx.tools.include(view)`），只有加载过本插件自带 `android-emulator` 技能的 Agent 才会从**下一个模型步**看到它们。
 
 - **触发方式（任选其一）**
   - 模型自己调 `skill({ name: "android-emulator" })`——该技能的 description / whenToUse 写明了「需要启安卓模拟器、装 APK、点界面、看 logcat、截图验证时」加载；
   - 用户输入 `/android-emulator` 斜杠调用；
   - `resume` / `fork` 过的会话，历史请求头里已声明过本插件工具 → 自动放行，不用重新加载。
-- **为什么「加载了却还调不到」是正常的**：工具表在一次模型步内是固定的，门控在**下一步**才生效。所以加载后这一步仍可能报 `unknown tool`，下一步再调即可；**不要当成功能不存在**。
+- **为什么「加载了却还调不到」是正常的**：工具表在一次模型步内是固定的，放行在**下一步**才生效。所以加载后这一步仍可能报 `unknown tool`，下一步再调即可；**不要当成功能不存在**。
 - **恢复常驻**：配置 `onDemand: false`，工具永远可见。
-- **fail-open 边界**：没有 `skill` 工具的模式（`minimal` 等）**自动常驻**——那些模式没有加载技能的入口，门控等于把工具永久藏起来。判据是该 agent 自己 scope 的可见工具集（`ctx.tools.get('skill', agent)`），与宿主平面是否注册了 skill 服务无关。
+- **fail-open 边界**：没有 `skill` 工具的模式（`minimal` 等）**自动常驻**——那些模式没有加载技能的入口，按需等于把工具永久藏起来。判据是该 Agent 自己 scope 的可见工具集（`ctx.tools.get('skill', agent)`），与宿主平面是否注册了 skill 服务无关。
 - 技能正文放在 `lib/skill-content.md`：`android_status` 探环境 → 会话专属 AVD 与 `maxInstances` / 磁盘预算 → 装包（ABI 预检、`translated` 不要用耗时判性能）→ 启动 / 停止 → UI 树与点击 / 滑动 / 输入 / 按键 / 等待 → 截图 → logcat 定位崩溃。
 
 ## 安装
@@ -305,7 +305,7 @@ dsh --profile <你的profile> --dump-config | Select-String android-emulator
 | `perSession` | `true` | `true`＝每会话独立模拟器与状态；`false`＝全部会话共享一台，见「多会话隔离」 |
 | `maxInstances` | `2` | `perSession: true` 时同时运行的模拟器上限（钳制 1–8）。到上限后 `emulator_start` 返回 `DEVICE_BUSY` |
 | `avdNamePrefix` | `''` | 会话专属 AVD 名的前缀；空则用 `avdName`。最终形如 `<前缀>--<sessionShort>` |
-| `onDemand` | `true` | 按需门控：15 个工具默认不进模型工具表，加载 `android-emulator` 技能后从下一步出现；`false` = 常驻。没有 `skill` 工具的模式自动 fail-open 常驻 |
+| `onDemand` | `true` | 按需工具层：15 个工具默认不进模型工具表，加载 `android-emulator` 技能后从下一步出现；`false` = 常驻。没有 `skill` 工具的模式自动 fail-open 常驻 |
 
 ## 多会话隔离
 

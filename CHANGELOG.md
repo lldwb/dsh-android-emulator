@@ -5,6 +5,25 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 0.2.3 — 2026-12-13
+
+### 适配 DSH 0.3.0-rc.1：按需门控改用 AgentToolRegistry 语义
+
+- DSH 0.3.0 的 `tool-registry-roots` 升级移除了 `ctx.tools.register(def, { when })`
+  （以及 `resolve()` / `executable()` / `definitions()` / `schemas()`）：
+  - 新增 `lib/on-demand.mjs`：鸭子类型实现 `get()` / `getAll(scope)` 的「按 Agent 可见」层
+    （`ctx.tools.include(view)` 挂一层），在 `agent/created`、`tools/result`（skill 加载）、
+    `session/event`（斜杠调用 / 切换 preset）上重算并写回该 Agent 的可见集；
+    不 import `@deepseek-ai/*`（第三方插件解析不到）。
+  - 判定只在**事件回调**里求值：运行时 `ToolsService.callRoot()` 禁止根注册表（及其 include 的
+    注册表）在读期间回调 `ctx.tools`，所以 fail-open 判据必须提前算好缓存。
+  - 语义与旧 `when` 一致：skill 加载 / 斜杠调用 / resume 请求头兜底 → 放行；
+    看不到 `skill` 工具的模式 fail-open 常驻；`onDemand: false` 直接常驻注册。
+- 测试同步改写（旧 `when` 断言改为视图可见性断言，不删用例）：196 pass。
+- README「按需加载」改写为新机制，不留旧 API 描述。
+- 真实 Loader 验证（0.3.0-rc.1 headless 沙箱）：加载 skill 前 `android_status` 不在工具表，
+  加载后下一步真实执行并返回环境结论。
+
 ## 0.2.2 — 2026-11-26
 
 ### 文档：README 整理为只描述当前版本 + 补清单仓库字段

@@ -96,6 +96,8 @@ export function createMockCtx(options = {}) {
   const definitions = new Map();
   /** @type {Array<{ label: string, dispose: unknown }>} */
   const effects = [];
+  /** 按需工具层挂进来的视图（`ctx.tools.include` 的入参）。 */
+  const includes = [];
   /** 记录所有 logger 调用，方便断言「加载日志」之类的行为。 */
   const logs = [];
   const logger = options.logger ?? {
@@ -129,6 +131,34 @@ export function createMockCtx(options = {}) {
         definitions.set(name, definition);
         return () => {
           definitions.delete(name);
+        };
+      },
+      /**
+       * 把另一层注册表挂进本 scope（0.3.0 的按需机制）。
+       *
+       * 离线用例只需要「工具定义」，所以这里把该视图的 **unscoped** 条目
+       * （= 全部工具，catalog 视图）并进 `definitions`；按 Agent 的可见性由
+       * `test/on-demand.test.mjs` 用真实视图对象单独覆盖。
+       *
+       * @param {{ get: Function, getAll: Function }} view 工具视图。
+       * @returns {() => void} disposer。
+       */
+      include(view) {
+        if (view === null || typeof view !== 'object' || typeof view.getAll !== 'function') {
+          throw new TypeError('ctx.tools.include(view): view 必须实现 getAll()');
+        }
+        includes.push(view);
+        const added = [];
+        for (const definition of view.getAll()) {
+          if (!definitions.has(definition.name)) {
+            definitions.set(definition.name, definition);
+            added.push(definition.name);
+          }
+        }
+        return () => {
+          for (const name of added.splice(0)) definitions.delete(name);
+          const index = includes.indexOf(view);
+          if (index >= 0) includes.splice(index, 1);
         };
       },
     },
@@ -173,6 +203,7 @@ export function createMockCtx(options = {}) {
     ctx,
     definitions,
     effects,
+    includes,
     logger,
     /** 逆序执行所有收集到的 disposer（模拟插件卸载）。 */
     disposeAll() {
