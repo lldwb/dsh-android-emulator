@@ -1,7 +1,9 @@
 # dsh-android-emulator — Android 模拟器测试工具（Host 插件，零依赖）
 #
-# 插一行全局行：这些工具在任何模式/会话里都该可用（它测的是"外部世界的安卓设备"，
+# 插一行全局行：内置 chat 预设之外的各模式/会话都能用（它测的是"外部世界的安卓设备"，
 # 与当前 agent 处于哪个 preset 无关），而且插件不注册任何界面，没有 UI 半。
+# 内置 chat 预设的根注册表 tool-registry-native.allow 只允许 web_search / web_fetch，
+# android_* 在 chat 中不可见、调用返回 UNKNOWN_TOOL；需要时请用 standard / cordis / ptc / minimal。
 #
 # 配置可写在这一行下面（全部可选）：
 #   sdkPath: '%LOCALAPPDATA%\Android\Sdk'   # 省略则自动发现
@@ -18,8 +20,10 @@
 #                                            #   平时不进模型工具表，模型加载本插件自带的
 #                                            #   `android-emulator` skill 后从下一步出现。
 #                                            #   设 false = 常驻（工具永远可见，1.2.x 的老行为）。
-#                                            #   没有 skill 工具的模式（minimal 等）自动 fail-open，
-#                                            #   保持常驻，不受本项影响。
+#                                            #   没有 skill 工具的模式（minimal 等）在插件视图层
+#                                            #   自动 fail-open、工具可见。但内置 chat 预设同样
+#                                            #   没有 skill 工具，却被自己的根注册表 allow 只放行
+#                                            #   web_search / web_fetch，那里仍不可见/UNKNOWN_TOOL。
 - insert:
     - id: android-emulator
       name: 'dsh-android-emulator'

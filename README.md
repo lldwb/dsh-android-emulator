@@ -12,6 +12,14 @@
 
 15 个工具的 schema 是整包里最大的一块，而安卓调试是「任务点名才会用」的情境型能力——平时不进模型工具表，模型需要时加载自带技能，从下一个模型步开始出现。
 
+内置 `chat` 预设的根注册表 `tool-registry-native.allow` 只允许 `web_search` / `web_fetch`，`android_*` 在 chat 中不可见、调用返回 `UNKNOWN_TOOL`；需要安卓模拟器时请使用标准 / 创造 / PTC / 极简等模式。
+
+## 与运行时 cua / 内置 `computer-use` 技能的分工
+
+Android 应用与模拟器的闭环用本插件的 `android_*`（经 adb）：SDK/AVD 管理、会话专属模拟器、APK 安装与 ABI/转译预检、`uiautomator dump` 的结构化 UI 树（`resourceId` / `text` / `contentDesc`）、截图、logcat 崩溃摘要。
+
+操作**非 Android 的本机桌面窗口**用运行时 `cua_run_code`，并先按内置 `computer-use` 技能。`computer-use` 只约束 `cua` 工具；`android_*` 不是 cua 工具、不需要为它加载 `computer-use`，它也不能替代 adb 提供 AVD/装包/UI 树/logcat。默认模拟器以 headless（`-no-window`）启动、没有可见窗口，不要用 cua GUI 点击代替 `android_ui_dump` / `android_ui_tap` / `android_logcat`。DSH 当前默认开启自动电脑操作（`ui-cua`）并由原生提供方默认提供 `computer-use` 技能，两者可以并存、按任务对象选择。
+
 ## 这个插件解决什么问题
 
 安卓应用开发的验证环路天然是「改代码 → 装包 → 在设备上点开 → 看界面 / 日志 → 再改」。没有这个插件时，agent 写完代码只能停在这里：它看不到界面、点不了按钮、也不知道应用起来后崩没崩，于是只能让你手动跑一遍再回来描述现象——一个需要五六轮来回的反馈环路。
@@ -157,7 +165,7 @@ android_status → translation.kind === "ndk-translation" 且 translation.arm64 
   - `resume` / `fork` 过的会话，历史请求头里已声明过本插件工具 → 自动放行，不用重新加载。
 - **为什么「加载了却还调不到」是正常的**：工具表在一次模型步内是固定的，放行在**下一步**才生效。所以加载后这一步仍可能报 `unknown tool`，下一步再调即可；**不要当成功能不存在**。
 - **恢复常驻**：配置 `onDemand: false`，工具永远可见。
-- **fail-open 边界**：没有 `skill` 工具的模式（`minimal` 等）**自动常驻**——那些模式没有加载技能的入口，按需等于把工具永久藏起来。判据是该 Agent 自己 scope 的可见工具集（`ctx.tools.get('skill', agent)`），与宿主平面是否注册了 skill 服务无关。
+- **fail-open 边界**：没有 `skill` 工具的模式（`minimal` 等）在**插件视图层自动 fail-open**（工具可见）——那些模式没有加载技能的入口，按需等于把工具永久藏起来。判据是该 Agent 自己 scope 的可见工具集（`ctx.tools.get('skill', agent)`），与宿主平面是否注册了 skill 服务无关。这只是插件视图层的行为：内置 `chat` 预设同样没有 `skill` 工具，但它的根注册表 `tool-registry-native.allow` 只放行 `web_search` / `web_fetch`，会把这些工具过滤掉——chat 中调用返回 `UNKNOWN_TOOL`，需要安卓模拟器时请切到标准等模式。
 - 技能正文放在 `lib/skill-content.md`：`android_status` 探环境 → 会话专属 AVD 与 `maxInstances` / 磁盘预算 → 装包（ABI 预检、`translated` 不要用耗时判性能）→ 启动 / 停止 → UI 树与点击 / 滑动 / 输入 / 按键 / 等待 → 截图 → logcat 定位崩溃。
 
 ## 安装
@@ -305,7 +313,7 @@ dsh --profile <你的profile> --dump-config | Select-String android-emulator
 | `perSession` | `true` | `true`＝每会话独立模拟器与状态；`false`＝全部会话共享一台，见「多会话隔离」 |
 | `maxInstances` | `2` | `perSession: true` 时同时运行的模拟器上限（钳制 1–8）。到上限后 `emulator_start` 返回 `DEVICE_BUSY` |
 | `avdNamePrefix` | `''` | 会话专属 AVD 名的前缀；空则用 `avdName`。最终形如 `<前缀>--<sessionShort>` |
-| `onDemand` | `true` | 按需工具层：15 个工具默认不进模型工具表，加载 `android-emulator` 技能后从下一步出现；`false` = 常驻。没有 `skill` 工具的模式自动 fail-open 常驻 |
+| `onDemand` | `true` | 按需工具层：15 个工具默认不进模型工具表，加载 `android-emulator` 技能后从下一步出现；`false` = 常驻。没有 `skill` 工具的模式（如 `minimal`）在插件视图层自动 fail-open；内置 `chat` 预设另由根注册表 allow 过滤（不可见 / `UNKNOWN_TOOL`） |
 
 ## 多会话隔离
 
@@ -464,6 +472,7 @@ Capacitor / Cordova / 任何 WebView 应用的**页面 DOM 对 uiautomator 不�
 - **不做 APK 重打包 / 重签名**。需要 x86_64 版本时由环境侧用 Gradle 重建，插件只负责装和跑。
 - **没有 UI 设置页**。为了零依赖不声明 `Config` schema，也没有「设置 → 插件」页面；配置只能改 patch 行（改完需要重启会话）。
 - **`uiautomator dump` 偶尔抓不到页面**（应用刚切换 Activity 或被系统弹窗盖住时）：返回 `UI_DUMP_FAILED`，重试或先 `ui_wait` 一下。
+- **内置 `chat` 预设不提供本插件工具**：chat 根注册表只允许 `web_search` / `web_fetch`，`android_*` 不可见、调用返回 `UNKNOWN_TOOL`；需要安卓调试时请使用标准等模式。
 - **截图是 PNG 全量传输**；分辨率越高越慢，`1080x2400` 量级通常几百 KB。
 
 ## 错误码

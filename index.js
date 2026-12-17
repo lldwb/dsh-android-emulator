@@ -13,8 +13,10 @@
  *    **不进**模型工具表，加载本插件自带的 `android-emulator` skill 后从**下一步**才出现
  *    （`lib/on-demand.mjs`：工具放进一层 `ctx.tools.include(view)`，按 Agent `set` 可见集）。
  *    理由：这 15 个工具的 schema 是整包里最大的一块，而安卓调试是"任务点名才用"的
- *    情境型能力，不该出现在每次请求里。没有 `skill` 工具的模式（minimal 等）fail-open，
- *    保持常驻；`onDemand: false` 可整体回到常驻。
+ *    情境型能力，不该出现在每次请求里。没有 `skill` 工具的模式（minimal 等）在插件视图层
+ *    fail-open、保持可见；`onDemand: false` 可整体回到常驻。注意内置 chat 预设同样没有
+ *    `skill` 工具，但它的根注册表 tool-registry-native.allow 只允许 web_search / web_fetch，
+ *    会过滤掉本插件工具（chat 中不可见、调用返回 UNKNOWN_TOOL）。
  * 4. **注册一份随插件的 skill**（`ctx.skills.register`）：15 个工具摆在那里，模型并不知道
  *    何时该用哪一组、按什么顺序用、什么算做完——这些判断写在 skill 里，模型需要时才加载
  *    （不加载只占一行 description）。它同时是按需门控的触发开关。
@@ -100,7 +102,7 @@ export function apply(ctx, config) {
   // 从下一步出现。0.3.0-rc.1 移除了 `register(def, { when })`，改用「按 Agent 增量提供」的
   // AgentToolRegistry 语义（见 lib/on-demand.mjs）：include 一层视图，在事件里 set 可见集。
   // `onDemand: false` 时不挂这一层，直接逐个注册（常驻）；该模式没有 `skill` 工具时
-  // fail-open，视图对每个 Agent 都给全量。
+  // 本视图层 fail-open，对每个 Agent 都给全量（chat 另由根注册表 allow 过滤，仍不可见）。
   const onDemand = settings.onDemand
     ? createAgentToolView(ctx, { skillName: SKILL_NAME, tools })
     : undefined;

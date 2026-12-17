@@ -5,6 +5,19 @@
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，
 版本号遵循 [语义化版本](https://semver.org/lang/zh-CN/)。
 
+## 0.2.4 — 2026-12-17
+
+### 适配 DSH 0.3.0-rc.3：chat 白名单边界与 cua / `computer-use` 技能分工
+
+- **chat 预设工具边界**：DSH 0.3.0-rc.3 的 chat 预设用根注册表 `tool-registry-native.allow: [web_search, web_fetch]` 限制工具，`android_*` 在 chat 中不可见、调用返回 `UNKNOWN_TOOL`。更新 `README.md`、`cordis.patch.yml`、`index.js`、`lib/on-demand.mjs`、`lib/skill-content.md`：区分插件视图层 fail-open（`minimal` 等）与 chat 的根注册表过滤，说明 chat 需切到标准 / 创造 / PTC / 极简等模式。
+- **与运行时 cua / 内置 `computer-use` 技能分工（模型可见）**：rc.3 起 `ui-cua` 默认开启并由原生提供方默认提供 `computer-use` 技能（只约束 cua 工具、操作运行 DSH 的本机）。更新 `lib/skill.mjs` 的 description / whenToUse、`lib/skill-content.md` 与 README：Android 应用/模拟器经 adb 用 `android_*`（AVD 管理、装包、UI 树、logcat）；非 Android 本机桌面 GUI 才用 `cua_run_code` 并按 `computer-use`；`android_*` 不是 cua 工具、不需要加载 `computer-use`；默认模拟器 headless 无可见窗口，勿用 cua GUI 点击代替 `android_ui_dump` / `android_ui_tap` / `android_logcat`。同步补测试断言。
+- **验证**：`node --test` 196 pass；技能正文 5299 字符（< 8192）；`devkit_lint`、`check-plugin-locale`、`check-tool-names`、`check-plugin-release` 见提交与发版记录；本轮未安装/未重启宿主（已装仍为 rc.2），无运行时代码逻辑改动。
+
+### 经验教训
+
+- **现象**：插件在 `minimal` 等没有 `skill` 工具的模式下 fail-open，文档据此写成“没有 skill 工具的模式自动常驻”；rc.3 chat 同样没有 skill 工具，但它的根注册表 allow 只放行 `web_search` / `web_fetch`，`android_*` 仍不可见并返回 `UNKNOWN_TOOL`。**根因**：把 `ctx.tools.include(view)` 视图层的可见集当成了最终模型工具表，忽略 preset 自带根注册表过滤。**正确做法**：文档与测试明确区分“视图层 fail-open”与“根注册表放行”；真实 Loader 分别验证 minimal 可见与 chat 的 `UNKNOWN_TOOL`。**反例**：在 README/技能里笼统写“任何模式可用”，或在插件里为 chat 写旧版兼容分支。
+- **现象**：`computer-use` 技能默认进入技能目录且强调“调用任何 cua 工具前先读”，容易让模型把它当成所有设备/界面自动化的前置，或试图用 cua GUI 点击代替 adb 操作 headless 模拟器。**根因**：两个能力操作对象与通道完全不同（cua = 本机桌面窗口；android_* = 经 adb 的 Android 设备/模拟器），但原技能文案没有点明 `android_*` 不是 cua 工具。**正确做法**：在 description / whenToUse / 正文 / README 四处同时写清 adb 通道、`android_*` 非 cua 工具、headless 无窗口与首选工具。**反例**：只在 README 里补一句，而模型实际读到的技能目录与正文仍不区分。
+
 ## 0.2.3 — 2026-12-13
 
 ### 适配 DSH 0.3.0-rc.1：按需门控改用 AgentToolRegistry 语义

@@ -7,7 +7,7 @@
 > （省掉每请求整包 schema）。你加载了本技能之后，它们会从**下一个模型步**开始出现。所以：
 > - 加载后如果这一轮还调不到 `android_*`，**不要当成"没有这个能力"**，下一步再调；
 > - resume / fork 后的会话若工具又不见了，重新加载一次本技能即可；
-> - `minimal` 这类没有 `skill` 工具的模式不门控，工具始终可见。
+> - `minimal` 这类没有 `skill` 工具的模式在插件视图层不门控、工具可见；但内置 chat 预设的根注册表只允许 `web_search` / `web_fetch`，那里看不到也调不到 `android_*`（调用返回 `UNKNOWN_TOOL`）——需要安卓调试时切到标准等模式。
 
 ## 0. 先探环境：`android_status`
 
@@ -114,3 +114,4 @@ android_emulator_stop { removeAvd: true }   → 停设备并回收磁盘
   （错误码表见 README）。`INTERNAL` 才是插件自身 bug。
 - 沙箱/权限受限时起不了子进程 → `SPAWN_DENIED`：告诉用户放宽策略，不要重试。
 - 本技能只覆盖**本机** Android 模拟器/真机（经 adb）；iOS、云真机不在这里。
+- 非 Android 的本机桌面 GUI 用运行时 `cua_run_code`，并先按内置 `computer-use` 技能。`computer-use` 只约束 `cua` 工具；`android_*` 不是 cua 工具、不需要为它加载 `computer-use`，它也不能替代 adb 提供 AVD/装包/UI 树/logcat。默认模拟器 headless 没有可见窗口，不要用 cua GUI 点击代替 `android_ui_dump` / `android_ui_tap` / `android_logcat`。

@@ -179,9 +179,15 @@ test('0.3：skill 已注册 —— name 是 kebab-case、能被 skill({ name }) 
     );
   }
   assert.ok(definition.whenToUse.includes('不涉及安卓'), 'whenToUse 要写清什么情况下不要加载');
+  assert.match(definition.whenToUse, /computer-use/u, 'whenToUse 要写明内置 computer-use 技能的边界');
+  assert.match(definition.whenToUse, /cua_run_code/u, 'whenToUse 要写明非 Android 本机 GUI 用 cua_run_code');
+  assert.match(definition.whenToUse, /不是 cua 工具/u, 'whenToUse 要说明 android_* 不是 cua 工具');
   // 正文必须讲清「工具是按需的」以及主线（status → 启动 → 装包 → 操作 → 截图/logcat）。
   assert.ok(definition.content.includes('工具是按需加载的'), '正文必须说明工具按需出现');
   assert.ok(definition.content.includes('下一个模型步'), '正文必须说明从下一步出现');
+  assert.ok(definition.content.includes('chat 预设'), '正文必须说明 chat 预设的根注册表边界');
+  assert.ok(definition.content.includes('UNKNOWN_TOOL'), '正文必须说明 chat 中调用返回 UNKNOWN_TOOL');
+  assert.ok(definition.content.includes('computer-use'), '正文必须说明内置 computer-use 技能的分工');
   for (const toolName of ['android_status', 'android_emulator_start', 'android_apk_install',
     'android_ui_dump', 'android_screenshot', 'android_logcat']) {
     assert.ok(definition.content.includes(toolName), `正文应提到 ${toolName}`);
